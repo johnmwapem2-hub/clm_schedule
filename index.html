@@ -4,6 +4,12 @@ body{font-family:Arial,sans-serif;background:#f4f6fb;margin:0;padding:16px;color
 input,select{padding:9px;border:1px solid #bbb;border-radius:8px;margin:4px} button{padding:10px 16px;border:0;border-radius:8px;background:#0a2456;color:#fff;cursor:pointer;margin:4px} button.alt{background:#2a7f8f}
 table{width:100%;border-collapse:collapse} td,th{border:1px solid #ccc;padding:7px;text-align:left} .treasures{background:#2a7f8f;color:#fff;font-weight:bold}.apply{background:#c99700;color:#fff;font-weight:bold}.living{background:#a02c2c;color:#fff;font-weight:bold}
 label.chk{display:inline-block;margin:3px 8px 3px 0;font-size:14px} @media print{body{background:#fff;padding:0}.noprint{display:none}.card{box-shadow:none;max-width:none} select{border:0;appearance:none;-webkit-appearance:none;padding:0}}
+@media print{#tabBar{display:none!important}#view-schedule{display:block!important}}
+.schedHead{display:flex;justify-content:space-between;background:#2f5496;color:#fff;font-weight:bold;padding:6px 10px}
+.weekTitle{background:#2e75b6;color:#fff;padding:5px 10px;margin:0}
+table.sched{width:100%;border-collapse:collapse}table.sched td{padding:3px 6px;vertical-align:top}
+td.time{width:55px;font-weight:bold;white-space:nowrap}.weekBlock{margin-bottom:18px}
+@media print{@page{size:A4;margin:10mm}#view-controls,#view-people,#view-assign,#tabBar{display:none!important}#view-schedule{display:block!important}.weekBlock{page-break-inside:avoid;font-size:11px}select{border:none;appearance:none;-webkit-appearance:none;background:none;font:inherit}}
 </style><link rel="manifest" href="manifest.json"></head><body><div id="loginBox" style="position:fixed;inset:0;background:#0a2456;display:flex;align-items:center;justify-content:center;z-index:9999">
 <div style="background:#fff;padding:28px;border-radius:16px;width:320px;max-width:90%;text-align:center">
 <img src="icon.png" style="width:80px;height:80px;border-radius:18px">
@@ -13,7 +19,8 @@ label.chk{display:inline-block;margin:3px 8px 3px 0;font-size:14px} @media print
 <button onclick="doLogin()" style="width:100%;padding:12px">LOGIN</button>
 <p id="loginMsg" style="color:#a02c2c"></p></div></div>
 
-<div class="card noprint"><h2>CLM SCHEDULER — Weekly Schedule, Main Hall Only</h2>
+<div class="card noprint" id="tabBar" style="display:flex;gap:8px;flex-wrap:wrap"><button id="tab-controls" onclick="showView('controls')">⚙️ Controls</button><button id="tab-people" class="alt" onclick="showView('people')">👥 People</button><button id="tab-assign" class="alt" onclick="showView('assign')">✍️ Assigning</button><button id="tab-schedule" class="alt" onclick="showView('schedule')">📅 Schedule / Print</button></div>
+<div class="card noprint view" id="view-controls"><h2>CLM SCHEDULER — Weekly Schedule, Main Hall Only</h2>
 <input id="cong" placeholder="Type congregation name" style="width:280px">
 <input id="midweek" placeholder="Midweek e.g. Thursday 18:30" style="width:220px">
 <input id="weekend" placeholder="Weekend e.g. Sunday 09:30" style="width:220px"><br>
@@ -22,13 +29,17 @@ label.chk{display:inline-block;margin:3px 8px 3px 0;font-size:14px} @media print
 <button class="alt" onclick="window.print()">Print / Save PDF</button><button onclick="saveToSheet()">💾 Save Week to Sheet</button><button class="alt" onclick="loadFromSheet()">↻ Load from Sheet</button><label style="display:inline-block;background:#c99700;color:#fff;padding:10px 16px;border-radius:8px;cursor:pointer;margin:4px">📤 Upload New Workbook (CSV)<input type="file" accept=".csv" style="display:none" onchange="uploadWorkbook(this)"></label>
 <p><small>Shuffle respects the ticks below. A person is not given two parts in the same week. Assistant is matched to the student's Bro/Sis where possible. You can still change any dropdown manually after shuffling.</small></p></div>
 
-<div class="card noprint"><h3>People — tick what each person can do</h3>
+<div class="card noprint view" id="view-people" style="display:none"><h3>People — tick what each person can do</h3>
 <input id="pname" placeholder="e.g. Bro. A. Chisanga / Sis. M. Banda" style="width:280px">
 <select id="pgender"><option>Bro</option><option>Sis</option></select><div id="cats"></div>
 <button onclick="addPerson()">Add Person</button>
 <div id="peopleList"></div></div>
 
-<div class="card" id="sheet"></div>
+<div class="card noprint view" id="view-assign" style="display:none"><h3>Assigning — select names manually or Shuffle in Controls</h3><div id="sheet"></div></div>
+<div class="card view" id="view-schedule" style="display:none">
+<div class="noprint"><label>Weeks to print <select id="printWeeks" onchange="render()"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+<button onclick="window.print()">Print / Save PDF</button><p><small>Prints from selected week, for the number of weeks chosen. 2 weeks fit one A4.</small></p></div>
+<div id="printSheet"></div></div>
 
 <script>
 const API_URL='https://script.google.com/macros/s/AKfycbxCHfocZgsDIFGhBKYdJp5yy6icYwMfjRcfi3htMEl0Zj9GX5EBAipnesYAjje6O5fcyA/exec'; // <-- Step 3: paste Apps Script /exec URL here
@@ -479,26 +490,44 @@ function shuffle(){let w=WEEKS.find(x=>x.id==$('weekSel').value);let a={},used=n
 function sel(key,cat,weekId){let cur=(assign[weekId]||{})[key]||'';let opts=people.filter(p=>!cat||p.cats.includes(cat)).map(p=>p.name);if(cur&&!opts.includes(cur))opts.unshift(cur);
  return `<select onchange="setA('${weekId}','${key}',this.value)"><option value=""></option>${opts.map(n=>`<option ${n==cur?'selected':''}>${n}</option>`).join('')}</select>`}
 function setA(w,k,v){assign[w]=assign[w]||{};assign[w][k]=v;save()}
-function render(){let w=WEEKS.find(x=>x.id==$('weekSel').value);
- $('peopleList').innerHTML=people.length?'<table><tr><th>Name</th><th>Can do</th><th></th></tr>'+people.map((p,i)=>`<tr><td>${p.name}</td><td>${p.cats.join(', ')}</td><td><button onclick="delPerson(${i})">Delete</button></td></tr>`).join('')+'</table>':'<p>No people yet. Add them above.</p>';
+function fmtT(m){let hh=Math.floor(m/60)%24,mm=m%60;return hh+':'+String(mm).padStart(2,'0')}
+function durOf(title,def){let m=String(title).match(/\((\d+)\s*min/);return m?+m[1]:def}
+function ns(key,cat,wid,ro){return ro?('<b>'+(((assign[wid]||{})[key])||'—')+'</b>'):sel(key,cat,wid)}
+function weekHTML(w,ro){
+ let st=($('startTime')&&$('startTime').value)||'18:00';let t=(+st.split(':')[0])*60+(+st.split(':')[1]||0);
  let rows='',section='';
+ rows+=`<tr><td class="time">${fmtT(t)}</td><td>• Song ${w.openSong}</td><td colspan="2">Chairman: ${ns('chairman','Chairman',w.id,ro)}</td></tr>`;t+=5;
+ rows+=`<tr><td class="time">${fmtT(t)}</td><td>• Opening Comments (1 min.)</td><td colspan="2">Prayer: ${ns('openPrayer','Prayer',w.id,ro)}<br>Chairman: ${ns('chairman2','Chairman',w.id,ro)}</td></tr>`;t+=1;
  w.parts.forEach(p=>{let no=p[0],type=p[1],title=p[2];
-  let sec=no==1?['treasures','TREASURES FROM GOD’S WORD']:(type=='Student'||type=='ChairmanPart')&&section!='apply'?['apply','APPLY YOURSELF TO THE FIELD MINISTRY']:type=='Living'||type=='CBS'?null:null;
   if(no==1)rows+=`<tr><td colspan="4" class="treasures">TREASURES FROM GOD’S WORD</td></tr>`;
-  if((type=='Student'||type=='ChairmanPart')&&section!='apply'){rows+=`<tr><td colspan="4" class="apply">APPLY YOURSELF TO THE FIELD MINISTRY</td></tr>`;section='apply'}
-  if((type=='Living'||type=='CBS')&&section!='living'){rows+=`<tr><td colspan="4" class="living">LIVING AS CHRISTIANS &nbsp; Song ${w.livingSong}</td></tr>`;section='living'}
-  if(type=='CBS')rows+=`<tr><td>${no}. ${title}</td><td>Conductor: ${sel('p'+no,'CBSConductor',w.id)}</td><td colspan="2">Reader: ${sel('p'+no+'_reader','CBSReader',w.id)}</td></tr>`;
-  else if(type=='Student')rows+=`<tr><td>${no}. ${title}</td><td>${sel('p'+no,'Student',w.id)}</td><td>Assistant:</td><td>${sel('p'+no+'_asst','Assistant',w.id)}</td></tr>`;
-  else if(type=='ChairmanPart')rows+=`<tr><td>${no}. ${title}</td><td colspan="3">${sel('p'+no,'Chairman',w.id)}</td></tr>`;
-  else rows+=`<tr><td>${no}. ${title}</td><td colspan="3">${sel('p'+no,type,w.id)}</td></tr>`;});
- $('sheet').innerHTML=`<h2 style="text-align:center">${$('cong').value||''}</h2><h3>${w.label} &nbsp; ${w.reading}</h3>
- <p>${$('midweek').value||''} &nbsp;|&nbsp; Song ${w.openSong} and Prayer</p>
- <table><tr><td><b>Chairman</b></td><td colspan="3">${sel('chairman','Chairman',w.id)}</td></tr>
- <tr><td><b>Opening Prayer</b></td><td colspan="3">${sel('openPrayer','Prayer',w.id)}</td></tr>${rows}
- <tr><td><b>Concluding Prayer</b> (Song ${w.closeSong})</td><td colspan="3">${sel('closePrayer','Prayer',w.id)}</td></tr></table>
- <h3>Weekend Meeting ${$('weekend').value?'— '+$('weekend').value:''}</h3>
- <table><tr><td>Public Talk Chairman</td><td>${sel('ptChairman','PublicTalkChairman',w.id)}</td><td>Speaker / Title / Congregation</td><td><input placeholder="Type here" onchange="setA('${w.id}','ptInfo',this.value)" value="${(assign[w.id]||{}).ptInfo||''}"></td></tr>
- <tr><td>Watchtower Conductor</td><td>${sel('wtConductor','WTConductor',w.id)}</td><td>Reader</td><td>${sel('wtReader','WTReader',w.id)}</td></tr></table>`}
+  if((type=='Student'||type=='ChairmanPart')&&section!='apply'){t+=1;rows+=`<tr><td colspan="4" class="apply">APPLY YOURSELF TO THE FIELD MINISTRY</td></tr>`;section='apply'}
+  if((type=='Living'||type=='CBS')&&section!='living'){t+=1;rows+=`<tr><td colspan="4" class="living">LIVING AS CHRISTIANS</td></tr><tr><td class="time">${fmtT(t)}</td><td>• Song ${w.livingSong}</td><td colspan="2"></td></tr>`;t+=5;section='living'}
+  let d=durOf(title,type=='CBS'?30:5);
+  if(type=='CBS')rows+=`<tr><td class="time">${fmtT(t)}</td><td>• ${no}. ${title}</td><td colspan="2">Conductor/Reader: ${ns('p'+no,'CBSConductor',w.id,ro)} / ${ns('p'+no+'_reader','CBSReader',w.id,ro)}</td></tr>`;
+  else if(type=='Student')rows+=`<tr><td class="time">${fmtT(t)}</td><td>• ${no}. ${title}</td><td colspan="2">Student/Assistant: ${ns('p'+no,'Student',w.id,ro)} / ${ns('p'+no+'_asst','Assistant',w.id,ro)}</td></tr>`;
+  else if(type=='ChairmanPart')rows+=`<tr><td class="time">${fmtT(t)}</td><td>• ${no}. ${title}</td><td colspan="2">${ns('p'+no,'Chairman',w.id,ro)}</td></tr>`;
+  else rows+=`<tr><td class="time">${fmtT(t)}</td><td>• ${no}. ${title}</td><td colspan="2">${ns('p'+no,type,w.id,ro)}</td></tr>`;
+  t+=d; if(section=='apply')t+=1;
+ });
+ rows+=`<tr><td class="time">${fmtT(t)}</td><td>• Concluding Comments (3 min.)</td><td colspan="2">Chairman: ${ns('chairman3','Chairman',w.id,ro)}</td></tr>`;t+=3;
+ rows+=`<tr><td class="time">${fmtT(t)}</td><td>• Song ${w.closeSong}</td><td colspan="2">Prayer: ${ns('closePrayer','Prayer',w.id,ro)}</td></tr>`;t+=5;
+ let weekend='';
+ if($('includeWeekend')&&$('includeWeekend').checked){
+  weekend=`<h4>Weekend Meeting ${$('weekend').value?'— '+$('weekend').value:''}</h4><table>
+  <tr><td>Public Talk Chairman</td><td>${ns('ptChairman','PublicTalkChairman',w.id,ro)}</td><td>Speaker / Title / Congregation</td><td>${ro?('<b>'+((assign[w.id]||{}).ptInfo||'—')+'</b>'):'<input placeholder="Type here" onchange="setA(\''+w.id+'\',\'ptInfo\',this.value)" value="'+((assign[w.id]||{}).ptInfo||'')+'">'}</td></tr>
+  <tr><td>Watchtower Conductor</td><td>${ns('wtConductor','WTConductor',w.id,ro)}</td><td>Reader</td><td>${ns('wtReader','WTReader',w.id,ro)}</td></tr></table>`;
+ }
+ return `<div class="weekBlock"><div class="schedHead"><span>${$('cong').value||'CENTRAL, CHONGWE, LUSAKA'}</span><span>Our Christian Life and Ministry Meeting</span></div>
+ <h3 class="weekTitle">${w.label} &nbsp;|&nbsp; ${w.reading} &nbsp; <small>(${fmtT((+st.split(':')[0])*60+(+st.split(':')[1]||0))}–${fmtT(t)}, 1h 45m)</small></h3>
+ <table class="sched">${rows}</table>${weekend}</div>`;
+}
+function render(){let idx=WEEKS.findIndex(x=>x.id==$('weekSel').value);if(idx<0)idx=0;
+ $('peopleList').innerHTML=people.length?'<table><tr><th>Name</th><th>Can do</th><th></th></tr>'+people.map((p,i)=>`<tr><td>${p.name}</td><td>${p.cats.join(', ')}</td><td><button onclick="delPerson(${i})">Delete</button></td></tr>`).join('')+'</table>':'<p>No people yet. Add them above.</p>';
+ let list=[WEEKS[idx]];if($('showTwo')&&$('showTwo').checked&&WEEKS[idx+1])list.push(WEEKS[idx+1]);
+ $('sheet').innerHTML=list.map(w=>weekHTML(w,false)).join('');
+ let n=+$('printWeeks').value||2;let plist=WEEKS.slice(idx,idx+n);
+ if($('printSheet'))$('printSheet').innerHTML=plist.map(w=>weekHTML(w,true)).join('');
+}
 async function loadFromSheet(){if(API_URL.includes('PASTE'))return;try{let r=await fetch(API_URL+'?action=all');let d=await r.json();HISTORY=d.assignments||[];
  if(d.workbook&&d.workbook.length){let map={};d.workbook.forEach(r=>{let id=String(r.WeekID).slice(0,10);if(!map[id])map[id]={id,label:r.WeekLabel,reading:r.Reading,openSong:r.OpenSong,livingSong:r.LivingSong,closeSong:r.CloseSong,parts:[]};map[id].parts.push([+r.PartNo,r.PartType,r.PartTitle])});WEEKS=Object.values(map).sort((a,b)=>a.id.localeCompare(b.id));WEEKS.forEach(w=>w.parts.sort((a,b)=>a[0]-b[0]));}
  if(d.people&&d.people.length){people=d.people.map(p=>({name:p.Name,gender:p.Gender,cats:CATS.filter(c=>String(p[c]).toUpperCase()=='YES')}));}
@@ -523,4 +552,13 @@ async function doLogin(){let email=$('loginEmail').value.trim().toLowerCase(),pi
  catch(e){$('loginMsg').textContent='Could not connect. Check deployment.';}}
 function logout(){sessionStorage.removeItem('clm_user');location.reload();}
 if(sessionStorage.getItem('clm_user')){$('loginBox').style.display='none';render();loadFromSheet();}else{render();}
-</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script></body></html>
+</script><script>
+function showView(v){
+ ['controls','people','assign','schedule'].forEach(x=>{
+   document.getElementById('view-'+x).style.display=(x==v?'block':'none');
+   document.getElementById('tab-'+x).className=(x==v?'':'alt');
+ });
+ window.scrollTo(0,0);
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script></body></html>
