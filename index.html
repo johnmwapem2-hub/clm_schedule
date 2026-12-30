@@ -1,17 +1,25 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CLM Weekly Schedule</title><style>
+<title>CLM SCHEDULER</title><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#4A6DA7"><meta name="apple-mobile-web-app-title" content="CLM SCHEDULER"><style>
 body{font-family:Arial,sans-serif;background:#f4f6fb;margin:0;padding:16px;color:#222} .card{background:#fff;border-radius:12px;padding:16px;margin:0 auto 16px;max-width:1000px;box-shadow:0 2px 8px #0002}
 input,select{padding:9px;border:1px solid #bbb;border-radius:8px;margin:4px} button{padding:10px 16px;border:0;border-radius:8px;background:#0a2456;color:#fff;cursor:pointer;margin:4px} button.alt{background:#2a7f8f}
 table{width:100%;border-collapse:collapse} td,th{border:1px solid #ccc;padding:7px;text-align:left} .treasures{background:#2a7f8f;color:#fff;font-weight:bold}.apply{background:#c99700;color:#fff;font-weight:bold}.living{background:#a02c2c;color:#fff;font-weight:bold}
 label.chk{display:inline-block;margin:3px 8px 3px 0;font-size:14px} @media print{body{background:#fff;padding:0}.noprint{display:none}.card{box-shadow:none;max-width:none} select{border:0;appearance:none;-webkit-appearance:none;padding:0}}
-</style></head><body>
-<div class="card noprint"><h2>Weekly Schedule Creator — Main Hall Only</h2>
+</style></head><body><div id="loginBox" style="position:fixed;inset:0;background:#0a2456;display:flex;align-items:center;justify-content:center;z-index:9999">
+<div style="background:#fff;padding:28px;border-radius:16px;width:320px;max-width:90%;text-align:center">
+<img src="icon.png" style="width:80px;height:80px;border-radius:18px">
+<h2 style="margin:10px 0">CLM SCHEDULER</h2><button class="alt" onclick="logout()">Logout</button><p>Login to continue</p>
+<input id="loginEmail" type="email" placeholder="Email" style="width:92%;padding:12px;margin:6px 0">
+<input id="loginPin" type="password" inputmode="numeric" placeholder="PIN" style="width:92%;padding:12px;margin:6px 0" onkeydown="if(event.key=='Enter')doLogin()">
+<button onclick="doLogin()" style="width:100%;padding:12px">LOGIN</button>
+<p id="loginMsg" style="color:#a02c2c"></p></div></div>
+
+<div class="card noprint"><h2>CLM SCHEDULER — Weekly Schedule, Main Hall Only</h2>
 <input id="cong" placeholder="Type congregation name" style="width:280px">
 <input id="midweek" placeholder="Midweek e.g. Thursday 18:30" style="width:220px">
 <input id="weekend" placeholder="Weekend e.g. Sunday 09:30" style="width:220px"><br>
 <select id="weekSel"></select>
 <button onclick="shuffle()">🔀 Shuffle Assignments</button>
-<button class="alt" onclick="window.print()">Print / Save PDF</button>
+<button class="alt" onclick="window.print()">Print / Save PDF</button><button onclick="saveToSheet()">💾 Save Week to Sheet</button><button class="alt" onclick="loadFromSheet()">↻ Load from Sheet</button><label style="display:inline-block;background:#c99700;color:#fff;padding:10px 16px;border-radius:8px;cursor:pointer;margin:4px">📤 Upload New Workbook (CSV)<input type="file" accept=".csv" style="display:none" onchange="uploadWorkbook(this)"></label>
 <p><small>Shuffle respects the ticks below. A person is not given two parts in the same week. Assistant is matched to the student's Bro/Sis where possible. You can still change any dropdown manually after shuffling.</small></p></div>
 
 <div class="card noprint"><h3>People — tick what each person can do</h3>
@@ -23,7 +31,9 @@ label.chk{display:inline-block;margin:3px 8px 3px 0;font-size:14px} @media print
 <div class="card" id="sheet"></div>
 
 <script>
-const WEEKS=[
+const API_URL='https://script.google.com/macros/s/AKfycbxCHfocZgsDIFGhBKYdJp5yy6icYwMfjRcfi3htMEl0Zj9GX5EBAipnesYAjje6O5fcyA/exec'; // <-- Step 3: paste Apps Script /exec URL here
+let HISTORY=[];
+let WEEKS=[
   {
     "id": "2027-01-04",
     "label": "JANUARY 4-10, 2027",
@@ -449,10 +459,13 @@ $('weekSel').innerHTML=WEEKS.map(w=>`<option value="${w.id}">${w.label} — ${w.
 ['cong','midweek','weekend'].forEach(id=>{$(id).value=localStorage.getItem('clm_'+id)||'';$(id).oninput=()=>{localStorage.setItem('clm_'+id,$(id).value);render()}});
 $('weekSel').onchange=render;
 function save(){localStorage.setItem('clm_people',JSON.stringify(people));localStorage.setItem('clm_assign',JSON.stringify(assign))}
-function addPerson(){let n=$('pname').value.trim();if(!n)return alert('Type name');let cats=[...document.querySelectorAll('.cat:checked')].map(x=>x.value);if(!cats.length)return alert('Tick at least one assignment');people.push({name:n,gender:$('pgender').value,cats});$('pname').value='';document.querySelectorAll('.cat').forEach(x=>x.checked=false);save();render()}
+function addPerson(){let n=$('pname').value.trim();if(!n)return alert('Type name');let cats=[...document.querySelectorAll('.cat:checked')].map(x=>x.value);if(!cats.length)return alert('Tick at least one assignment');people.push({name:n,gender:$('pgender').value,cats});if(!API_URL.includes('PASTE'))fetch(API_URL,{method:'POST',body:JSON.stringify({action:'addPerson',name:n,gender:$('pgender').value,cats})});$('pname').value='';document.querySelectorAll('.cat').forEach(x=>x.checked=false);save();render()}
 function delPerson(i){people.splice(i,1);save();render()}
 function eligible(cat,used,gender){return people.filter(p=>p.cats.includes(cat)&&!used.has(p.name)&&(!gender||p.gender===gender))}
-function pick(cat,used,gender){let pool=eligible(cat,used,gender);if(!pool.length&&gender)pool=eligible(cat,used,null);if(!pool.length)return '';let p=pool[Math.floor(Math.random()*pool.length)];used.add(p.name);return p.name}
+function countUsed(name){let n=0;HISTORY.forEach(r=>{try{let a=JSON.parse(r.AssignmentsJSON||'{}');Object.values(a).forEach(v=>{if(v==name)n++})}catch(e){}});return n}
+function pick(cat,used,gender){let pool=eligible(cat,used,gender);if(!pool.length&&gender)pool=eligible(cat,used,null);if(!pool.length)return '';
+ pool.sort((a,b)=>countUsed(a.name)-countUsed(b.name));let min=countUsed(pool[0].name);let fair=pool.filter(x=>countUsed(x.name)<=min+0);
+ let p=fair[Math.floor(Math.random()*fair.length)];used.add(p.name);HISTORY.push({AssignmentsJSON:JSON.stringify({x:p.name})});return p.name}
 function shuffle(){let w=WEEKS.find(x=>x.id==$('weekSel').value);let a={},used=new Set();
  a.chairman=pick('Chairman',used);a.openPrayer=pick('Prayer',used);
  w.parts.forEach(p=>{let no=p[0],type=p[1];
@@ -486,5 +499,28 @@ function render(){let w=WEEKS.find(x=>x.id==$('weekSel').value);
  <h3>Weekend Meeting ${$('weekend').value?'— '+$('weekend').value:''}</h3>
  <table><tr><td>Public Talk Chairman</td><td>${sel('ptChairman','PublicTalkChairman',w.id)}</td><td>Speaker / Title / Congregation</td><td><input placeholder="Type here" onchange="setA('${w.id}','ptInfo',this.value)" value="${(assign[w.id]||{}).ptInfo||''}"></td></tr>
  <tr><td>Watchtower Conductor</td><td>${sel('wtConductor','WTConductor',w.id)}</td><td>Reader</td><td>${sel('wtReader','WTReader',w.id)}</td></tr></table>`}
-render();
+async function loadFromSheet(){if(API_URL.includes('PASTE'))return;try{let r=await fetch(API_URL+'?action=all');let d=await r.json();HISTORY=d.assignments||[];
+ if(d.workbook&&d.workbook.length){let map={};d.workbook.forEach(r=>{let id=String(r.WeekID).slice(0,10);if(!map[id])map[id]={id,label:r.WeekLabel,reading:r.Reading,openSong:r.OpenSong,livingSong:r.LivingSong,closeSong:r.CloseSong,parts:[]};map[id].parts.push([+r.PartNo,r.PartType,r.PartTitle])});WEEKS=Object.values(map).sort((a,b)=>a.id.localeCompare(b.id));WEEKS.forEach(w=>w.parts.sort((a,b)=>a[0]-b[0]));}
+ if(d.people&&d.people.length){people=d.people.map(p=>({name:p.Name,gender:p.Gender,cats:CATS.filter(c=>String(p[c]).toUpperCase()=='YES')}));}
+ (d.assignments||[]).forEach(r=>{try{assign[r.WeekID]=JSON.parse(r.AssignmentsJSON)}catch(e){}});
+ let s={};(d.settings||[]).forEach(r=>s[r.Key]=r.Value);if(s.cong)$('cong').value=s.cong;if(s.midweek)$('midweek').value=s.midweek;if(s.weekend)$('weekend').value=s.weekend;
+ save();render();}catch(e){alert('Could not load from Google Sheet. Check API_URL and deployment.');}}
+async function saveToSheet(){if(API_URL.includes('PASTE'))return alert('First paste your /exec URL in index.html API_URL');let w=$('weekSel').value;
+ await fetch(API_URL,{method:'POST',body:JSON.stringify({action:'saveWeek',weekId:w,assignments:assign[w]||{}})});
+ await fetch(API_URL,{method:'POST',body:JSON.stringify({action:'saveSettings',settings:{cong:$('cong').value,midweek:$('midweek').value,weekend:$('weekend').value}})});
+ alert('Saved to Google Sheet');loadFromSheet();}
+function parseCSV(t){let rows=[],row=[],cur='',q=false;for(let i=0;i<t.length;i++){let c=t[i];if(q){if(c=='"'&&t[i+1]=='"'){cur+='"';i++}else if(c=='"')q=false;else cur+=c}else{if(c=='"')q=true;else if(c==','){row.push(cur);cur=''}else if(c=='\n'){row.push(cur);rows.push(row);row=[];cur=''}else if(c!='\r')cur+=c}}if(cur||row.length){row.push(cur);rows.push(row)}return rows}
+async function uploadWorkbook(inp){let f=inp.files[0];if(!f)return;let rows=parseCSV(await f.text());let head=rows.shift();
+ if(head[0].trim()!='WeekID')return alert('Wrong file. First heading must be WeekID. Use the WORKBOOK.csv format.');
+ await fetch(API_URL,{method:'POST',body:JSON.stringify({action:'saveWorkbook',rows})});
+ alert('Workbook uploaded to Google Sheet. Loading new weeks...');loadFromSheet();}
+async function doLogin(){let email=$('loginEmail').value.trim().toLowerCase(),pin=$('loginPin').value.trim();
+ if(!email||!pin)return $('loginMsg').textContent='Enter email and PIN';
+ $('loginMsg').textContent='Checking...';
+ try{let r=await fetch(API_URL,{method:'POST',body:JSON.stringify({action:'login',email,pin})});let d=await r.json();
+  if(d.ok){sessionStorage.setItem('clm_user',email);$('loginBox').style.display='none';loadFromSheet();}
+  else $('loginMsg').textContent='Wrong email or PIN';}
+ catch(e){$('loginMsg').textContent='Could not connect. Check deployment.';}}
+function logout(){sessionStorage.removeItem('clm_user');location.reload();}
+if(sessionStorage.getItem('clm_user')){$('loginBox').style.display='none';render();loadFromSheet();}else{render();}
 </script></body></html>
