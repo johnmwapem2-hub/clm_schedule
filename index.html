@@ -4,7 +4,7 @@ body{font-family:Arial,sans-serif;background:#f4f6fb;margin:0;padding:16px;color
 input,select{padding:9px;border:1px solid #bbb;border-radius:8px;margin:4px} button{padding:10px 16px;border:0;border-radius:8px;background:#0a2456;color:#fff;cursor:pointer;margin:4px} button.alt{background:#2a7f8f}
 table{width:100%;border-collapse:collapse} td,th{border:1px solid #ccc;padding:7px;text-align:left} .treasures{background:#2a7f8f;color:#fff;font-weight:bold}.apply{background:#c99700;color:#fff;font-weight:bold}.living{background:#a02c2c;color:#fff;font-weight:bold}
 label.chk{display:inline-block;margin:3px 8px 3px 0;font-size:14px} @media print{body{background:#fff;padding:0}.noprint{display:none}.card{box-shadow:none;max-width:none} select{border:0;appearance:none;-webkit-appearance:none;padding:0}}
-</style></head><body><div id="loginBox" style="position:fixed;inset:0;background:#0a2456;display:flex;align-items:center;justify-content:center;z-index:9999">
+</style><link rel="manifest" href="manifest.json"></head><body><div id="loginBox" style="position:fixed;inset:0;background:#0a2456;display:flex;align-items:center;justify-content:center;z-index:9999">
 <div style="background:#fff;padding:28px;border-radius:16px;width:320px;max-width:90%;text-align:center">
 <img src="icon.png" style="width:80px;height:80px;border-radius:18px">
 <h2 style="margin:10px 0">CLM SCHEDULER</h2><button class="alt" onclick="logout()">Logout</button><p>Login to continue</p>
@@ -523,4 +523,4 @@ async function doLogin(){let email=$('loginEmail').value.trim().toLowerCase(),pi
  catch(e){$('loginMsg').textContent='Could not connect. Check deployment.';}}
 function logout(){sessionStorage.removeItem('clm_user');location.reload();}
 if(sessionStorage.getItem('clm_user')){$('loginBox').style.display='none';render();loadFromSheet();}else{render();}
-</script></body></html>
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script></body></html>
