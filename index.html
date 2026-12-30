@@ -29,7 +29,7 @@ td.time{width:55px;font-weight:bold;white-space:nowrap}.weekBlock{margin-bottom:
 <button class="alt" onclick="window.print()">Print / Save PDF</button><button onclick="saveToSheet()">💾 Save Week to Sheet</button><button class="alt" onclick="loadFromSheet()">↻ Load from Sheet</button><label style="display:inline-block;background:#c99700;color:#fff;padding:10px 16px;border-radius:8px;cursor:pointer;margin:4px">📤 Upload New Workbook (CSV)<input type="file" accept=".csv" style="display:none" onchange="uploadWorkbook(this)"></label>
 <p><small>Shuffle respects the ticks below. A person is not given two parts in the same week. Assistant is matched to the student's Bro/Sis where possible. You can still change any dropdown manually after shuffling.</small></p></div>
 
-<div class="card noprint view" id="view-people" style="display:none"><h3>People — tick what each person can do</h3>
+<div class="card noprint view" id="view-people" style="display:none"><h3>People — tick what each person can do</h3><p><small><b>S-38 rules applied automatically:</b> Chairman/Treasures/Gems/Living = elder or qualified ministerial servant (Bro); Bible Reading & Talk = male student; demonstrations = Bro or Sis with same-gender assistant; CBS conductor = qualified elder, different conductor/reader each week where possible; chairman rotates; least-used person first; no two parts same week.</small></p>
 <input id="pname" placeholder="e.g. Bro. A. Chisanga / Sis. M. Banda" style="width:280px">
 <select id="pgender"><option>Bro</option><option>Sis</option></select><div id="cats"></div>
 <button onclick="addPerson()">Add Person</button>
@@ -472,22 +472,62 @@ $('weekSel').onchange=render;
 function save(){localStorage.setItem('clm_people',JSON.stringify(people));localStorage.setItem('clm_assign',JSON.stringify(assign))}
 function addPerson(){let n=$('pname').value.trim();if(!n)return alert('Type name');let cats=[...document.querySelectorAll('.cat:checked')].map(x=>x.value);if(!cats.length)return alert('Tick at least one assignment');people.push({name:n,gender:$('pgender').value,cats});if(!API_URL.includes('PASTE'))fetch(API_URL,{method:'POST',body:JSON.stringify({action:'addPerson',name:n,gender:$('pgender').value,cats})});$('pname').value='';document.querySelectorAll('.cat').forEach(x=>x.checked=false);save();render()}
 function delPerson(i){people.splice(i,1);save();render()}
-function eligible(cat,used,gender){return people.filter(p=>p.cats.includes(cat)&&!used.has(p.name)&&(!gender||p.gender===gender))}
-function countUsed(name){let n=0;HISTORY.forEach(r=>{try{let a=JSON.parse(r.AssignmentsJSON||'{}');Object.values(a).forEach(v=>{if(v==name)n++})}catch(e){}});return n}
-function pick(cat,used,gender){let pool=eligible(cat,used,gender);if(!pool.length&&gender)pool=eligible(cat,used,null);if(!pool.length)return '';
- pool.sort((a,b)=>countUsed(a.name)-countUsed(b.name));let min=countUsed(pool[0].name);let fair=pool.filter(x=>countUsed(x.name)<=min+0);
- let p=fair[Math.floor(Math.random()*fair.length)];used.add(p.name);HISTORY.push({AssignmentsJSON:JSON.stringify({x:p.name})});return p.name}
-function shuffle(){let w=WEEKS.find(x=>x.id==$('weekSel').value);let a={},used=new Set();
- a.chairman=pick('Chairman',used);a.openPrayer=pick('Prayer',used);
- w.parts.forEach(p=>{let no=p[0],type=p[1];
-  if(type=='CBS'){a['p'+no]=pick('CBSConductor',used);a['p'+no+'_reader']=pick('CBSReader',used)}
+function partGender(cat,title){
+ if(['Chairman','Prayer','Treasures','Gems','BibleReading','Living','CBSConductor','CBSReader','WTConductor','WTReader','PublicTalkChairman'].includes(cat))return 'Bro';
+ if(cat=='Student'&&/^(Talk|Explaining Your Beliefs)/i.test(title||'')&&!/demonstration/i.test(title||''))return 'Bro';
+ return null;
+}
+function eligible(cat,used,gender,title){
+ let g=gender||partGender(cat,title);
+ return people.filter(p=>p.cats.includes(cat)&&!used.has(p.name)&&(!g||p.gender===g));
+}
+function countUsed(name){
+ let n=0;HISTORY.forEach(r=>{try{let a=JSON.parse(r.AssignmentsJSON||'{}');Object.values(a).forEach(v=>{if(v==name)n++})}catch(e){}});
+ Object.values(assign).forEach(a=>Object.values(a||{}).forEach(v=>{if(v==name)n++}));
+ return n;
+}
+function prevWeekNames(weekId){
+ let i=WEEKS.findIndex(w=>w.id==weekId);if(i<=0)return new Set();
+ return new Set(Object.values(assign[WEEKS[i-1].id]||{}));
+}
+function pick(cat,used,gender,title,weekId){
+ let pool=eligible(cat,used,gender,title);
+ if(!pool.length)return '';
+ let prev=prevWeekNames(weekId);
+ let fresh=pool.filter(x=>!prev.has(x.name));if(fresh.length)pool=fresh;
+ pool.sort((a,b)=>countUsed(a.name)-countUsed(b.name));
+ let min=countUsed(pool[0].name);
+ let fair=pool.filter(x=>countUsed(x.name)<=min);
+ let p=fair[Math.floor(Math.random()*fair.length)];
+ used.add(p.name);return p.name;
+}
+function shuffle(){
+ let w=WEEKS.find(x=>x.id==$('weekSel').value);let a={},used=new Set();
+ a.chairman=pick('Chairman',used,null,'',w.id);used.add(a.chairman);
+ a.chairman2=a.chairman;a.chairman3=a.chairman;
+ a.openPrayer=pick('Prayer',used,null,'',w.id);
+ w.parts.forEach(p=>{let no=p[0],type=p[1],title=p[2];
+  if(type=='CBS'){a['p'+no]=pick('CBSConductor',used,null,title,w.id);a['p'+no+'_reader']=pick('CBSReader',used,null,title,w.id)}
   else if(type=='ChairmanPart'){a['p'+no]=a.chairman}
-  else if(type=='Student'){a['p'+no]=pick('Student',used);let stu=people.find(x=>x.name==a['p'+no]);a['p'+no+'_asst']=pick('Assistant',used,stu?stu.gender:null)}
-  else a['p'+no]=pick(type,used);});
- a.closePrayer=pick('Prayer',used);a.ptChairman=pick('PublicTalkChairman',used);a.wtConductor=pick('WTConductor',used);a.wtReader=pick('WTReader',used);
+  else if(type=='Student'){
+    if(/discussion/i.test(title)){a['p'+no]=pick('Living',used,null,title,w.id)}
+    else{a['p'+no]=pick('Student',used,null,title,w.id);
+      let stu=people.find(x=>x.name==a['p'+no]);
+      a['p'+no+'_asst']=stu?pick('Assistant',used,stu.gender,title,w.id):''}
+  }
+  else a['p'+no]=pick(type,used,null,title,w.id);
+ });
+ a.closePrayer=pick('Prayer',used,null,'',w.id);
+ if($('includeWeekend')&&$('includeWeekend').checked){
+   a.ptChairman=pick('PublicTalkChairman',used,null,'',w.id);
+   a.wtConductor=pick('WTConductor',used,null,'',w.id);
+   a.wtReader=pick('WTReader',used,null,'',w.id);
+ }
  assign[w.id]=a;save();render();
- let empty=Object.entries(a).filter(([k,v])=>!v).map(([k])=>k);if(empty.length)alert('No eligible person left for: '+empty.join(', ')+'\nAdd more people or tick more assignments for them.')}
-function sel(key,cat,weekId){let cur=(assign[weekId]||{})[key]||'';let opts=people.filter(p=>!cat||p.cats.includes(cat)).map(p=>p.name);if(cur&&!opts.includes(cur))opts.unshift(cur);
+ let empty=Object.entries(a).filter(([k,v])=>!v).map(([k])=>k);
+ if(empty.length)alert('No eligible person left for: '+empty.join(', ')+'\nCheck S-38 rules: e.g. Bible Reading/Talk need Bro student, assistant same gender, Treasures/Gems/Living/CBS need elder/MS ticked.');
+}
+function sel(key,cat,weekId,title){let cur=(assign[weekId]||{})[key]||'';let g=partGender(cat,title||'');let opts=people.filter(p=>(!cat||p.cats.includes(cat))&&(!g||p.gender===g)).map(p=>p.name);if(cur&&!opts.includes(cur))opts.unshift(cur);
  return `<select onchange="setA('${weekId}','${key}',this.value)"><option value=""></option>${opts.map(n=>`<option ${n==cur?'selected':''}>${n}</option>`).join('')}</select>`}
 function setA(w,k,v){assign[w]=assign[w]||{};assign[w][k]=v;save()}
 function fmtT(m){let hh=Math.floor(m/60)%24,mm=m%60;return hh+':'+String(mm).padStart(2,'0')}
