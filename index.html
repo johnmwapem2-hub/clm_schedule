@@ -1,0 +1,490 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLM Weekly Schedule</title><style>
+body{font-family:Arial,sans-serif;background:#f4f6fb;margin:0;padding:16px;color:#222} .card{background:#fff;border-radius:12px;padding:16px;margin:0 auto 16px;max-width:1000px;box-shadow:0 2px 8px #0002}
+input,select{padding:9px;border:1px solid #bbb;border-radius:8px;margin:4px} button{padding:10px 16px;border:0;border-radius:8px;background:#0a2456;color:#fff;cursor:pointer;margin:4px} button.alt{background:#2a7f8f}
+table{width:100%;border-collapse:collapse} td,th{border:1px solid #ccc;padding:7px;text-align:left} .treasures{background:#2a7f8f;color:#fff;font-weight:bold}.apply{background:#c99700;color:#fff;font-weight:bold}.living{background:#a02c2c;color:#fff;font-weight:bold}
+label.chk{display:inline-block;margin:3px 8px 3px 0;font-size:14px} @media print{body{background:#fff;padding:0}.noprint{display:none}.card{box-shadow:none;max-width:none} select{border:0;appearance:none;-webkit-appearance:none;padding:0}}
+</style></head><body>
+<div class="card noprint"><h2>Weekly Schedule Creator — Main Hall Only</h2>
+<input id="cong" placeholder="Type congregation name" style="width:280px">
+<input id="midweek" placeholder="Midweek e.g. Thursday 18:30" style="width:220px">
+<input id="weekend" placeholder="Weekend e.g. Sunday 09:30" style="width:220px"><br>
+<select id="weekSel"></select>
+<button onclick="shuffle()">🔀 Shuffle Assignments</button>
+<button class="alt" onclick="window.print()">Print / Save PDF</button>
+<p><small>Shuffle respects the ticks below. A person is not given two parts in the same week. Assistant is matched to the student's Bro/Sis where possible. You can still change any dropdown manually after shuffling.</small></p></div>
+
+<div class="card noprint"><h3>People — tick what each person can do</h3>
+<input id="pname" placeholder="e.g. Bro. A. Chisanga / Sis. M. Banda" style="width:280px">
+<select id="pgender"><option>Bro</option><option>Sis</option></select><div id="cats"></div>
+<button onclick="addPerson()">Add Person</button>
+<div id="peopleList"></div></div>
+
+<div class="card" id="sheet"></div>
+
+<script>
+const WEEKS=[
+  {
+    "id": "2027-01-04",
+    "label": "JANUARY 4-10, 2027",
+    "reading": "EZEKIEL 11-12",
+    "openSong": 83,
+    "livingSong": 2,
+    "closeSong": 164,
+    "parts": [
+      [
+        1,
+        "Treasures",
+        "\u201cPerhaps They Will Take Notice\u201d (10 min.)"
+      ],
+      [
+        2,
+        "Gems",
+        "Spiritual Gems (10 min.)"
+      ],
+      [
+        3,
+        "BibleReading",
+        "Bible Reading \u2014 Eze 12:17-28 (4 min.)"
+      ],
+      [
+        4,
+        "Student",
+        "Following Up (3 min.)"
+      ],
+      [
+        5,
+        "Student",
+        "Following Up (4 min.)"
+      ],
+      [
+        6,
+        "Living",
+        "What Would You Say? (5 min.) Discussion"
+      ],
+      [
+        7,
+        "Living",
+        "Local Needs (15 min.)"
+      ],
+      [
+        8,
+        "CBS",
+        "Congregation Bible Study \u2014 gwt book 26 \u00b61-6 (30 min.)"
+      ]
+    ]
+  },
+  {
+    "id": "2027-01-11",
+    "label": "JANUARY 11-17, 2027",
+    "reading": "EZEKIEL 13-14",
+    "openSong": 39,
+    "livingSong": 56,
+    "closeSong": 98,
+    "parts": [
+      [
+        1,
+        "Treasures",
+        "Jehovah Appreciates Your Efforts to Do What Is Right (10 min.)"
+      ],
+      [
+        2,
+        "Gems",
+        "Spiritual Gems (10 min.)"
+      ],
+      [
+        3,
+        "BibleReading",
+        "Bible Reading \u2014 Eze 14:12-23 (4 min.)"
+      ],
+      [
+        4,
+        "Student",
+        "Starting a Conversation (3 min.)"
+      ],
+      [
+        5,
+        "Student",
+        "Following Up (4 min.)"
+      ],
+      [
+        6,
+        "Student",
+        "Explaining Your Beliefs (5 min.)"
+      ],
+      [
+        7,
+        "Living",
+        "Develop a Strong Christian Identity While You Are Young (15 min.)"
+      ],
+      [
+        8,
+        "CBS",
+        "Congregation Bible Study \u2014 gwt book 26 \u00b67-11 (30 min.)"
+      ]
+    ]
+  },
+  {
+    "id": "2027-01-18",
+    "label": "JANUARY 18-24, 2027",
+    "reading": "EZEKIEL 15-16",
+    "openSong": 130,
+    "livingSong": 58,
+    "closeSong": 159,
+    "parts": [
+      [
+        1,
+        "Treasures",
+        "\u201cI Will . . . No Longer Feel Offended\u201d (10 min.)"
+      ],
+      [
+        2,
+        "Gems",
+        "Spiritual Gems (10 min.)"
+      ],
+      [
+        3,
+        "BibleReading",
+        "Bible Reading \u2014 Eze 16:53-63 (4 min.)"
+      ],
+      [
+        4,
+        "Student",
+        "Starting a Conversation (3 min.)"
+      ],
+      [
+        5,
+        "Student",
+        "Following Up (4 min.)"
+      ],
+      [
+        6,
+        "Student",
+        "Explaining Your Beliefs (5 min.) Talk"
+      ],
+      [
+        7,
+        "Living",
+        "Don\u2019t Forget to Go Back (15 min.)"
+      ],
+      [
+        8,
+        "CBS",
+        "Congregation Bible Study \u2014 gwt book 26 \u00b612-24 (30 min.)"
+      ]
+    ]
+  },
+  {
+    "id": "2027-01-25",
+    "label": "JANUARY 25-31, 2027",
+    "reading": "EZEKIEL 17-18",
+    "openSong": 30,
+    "livingSong": 3,
+    "closeSong": 94,
+    "parts": [
+      [
+        1,
+        "Treasures",
+        "We Are Accountable to Jehovah for Our Actions (10 min.)"
+      ],
+      [
+        2,
+        "Gems",
+        "Spiritual Gems (10 min.)"
+      ],
+      [
+        3,
+        "BibleReading",
+        "Bible Reading \u2014 Eze 18:1-13 (4 min.)"
+      ],
+      [
+        4,
+        "ChairmanPart",
+        "Making Disciples (2 min.) Talk by chairman"
+      ],
+      [
+        5,
+        "Student",
+        "Making Disciples (3 min.)"
+      ],
+      [
+        6,
+        "Student",
+        "Making Disciples (3 min.)"
+      ],
+      [
+        7,
+        "Student",
+        "Making Disciples (4 min.)"
+      ],
+      [
+        8,
+        "Living",
+        "Rely on Jehovah When Facing Health Challenges (15 min.)"
+      ],
+      [
+        9,
+        "CBS",
+        "Congregation Bible Study \u2014 gwt book 26 box (30 min.)"
+      ]
+    ]
+  },
+  {
+    "id": "2027-02-01",
+    "label": "FEBRUARY 1-7, 2027",
+    "reading": "EZEKIEL 19-20",
+    "openSong": 11,
+    "livingSong": 76,
+    "closeSong": 128,
+    "parts": [
+      [
+        1,
+        "Treasures",
+        "\u201cI Acted for the Sake of My Name\u201d (10 min.)"
+      ],
+      [
+        2,
+        "Gems",
+        "Spiritual Gems (10 min.)"
+      ],
+      [
+        3,
+        "BibleReading",
+        "Bible Reading \u2014 Eze 20:1-10 (4 min.)"
+      ],
+      [
+        4,
+        "Living",
+        "What Would You Say? (5 min.) Discussion"
+      ],
+      [
+        5,
+        "Student",
+        "Following Up (2 min.)"
+      ],
+      [
+        6,
+        "Student",
+        "Talk (5 min.)"
+      ],
+      [
+        7,
+        "Living",
+        "How to Maintain Our Zeal for the Ministry (15 min.)"
+      ],
+      [
+        8,
+        "CBS",
+        "Congregation Bible Study (30 min.)"
+      ]
+    ]
+  },
+  {
+    "id": "2027-02-08",
+    "label": "FEBRUARY 8-14, 2027",
+    "reading": "EZEKIEL 21-22",
+    "openSong": 122,
+    "livingSong": 104,
+    "closeSong": 114,
+    "parts": [
+      [
+        1,
+        "Treasures",
+        "Remain Morally Clean in a Morally Corrupt World (10 min.)"
+      ],
+      [
+        2,
+        "Gems",
+        "Spiritual Gems (10 min.)"
+      ],
+      [
+        3,
+        "BibleReading",
+        "Bible Reading (4 min.)"
+      ],
+      [
+        4,
+        "Student",
+        "Starting a Conversation (3 min.)"
+      ],
+      [
+        5,
+        "Student",
+        "Following Up (4 min.)"
+      ],
+      [
+        6,
+        "Student",
+        "Explaining Your Beliefs (5 min.)"
+      ],
+      [
+        7,
+        "Living",
+        "Don\u2019t Let Anything Prevent You From Serving Jehovah (15 min.)"
+      ],
+      [
+        8,
+        "CBS",
+        "Congregation Bible Study (30 min.)"
+      ]
+    ]
+  },
+  {
+    "id": "2027-02-15",
+    "label": "FEBRUARY 15-21, 2027",
+    "reading": "EZEKIEL 23-24",
+    "openSong": 49,
+    "livingSong": 73,
+    "closeSong": 124,
+    "parts": [
+      [
+        1,
+        "Treasures",
+        "Learn From the Illustration of Oholah and Oholibah (10 min.)"
+      ],
+      [
+        2,
+        "Gems",
+        "Spiritual Gems (10 min.)"
+      ],
+      [
+        3,
+        "BibleReading",
+        "Bible Reading (4 min.)"
+      ],
+      [
+        4,
+        "Student",
+        "Starting a Conversation (3 min.)"
+      ],
+      [
+        5,
+        "Student",
+        "Following Up (4 min.)"
+      ],
+      [
+        6,
+        "Student",
+        "Talk (5 min.)"
+      ],
+      [
+        7,
+        "Living",
+        "Annual Service Report (15 min.)"
+      ],
+      [
+        8,
+        "CBS",
+        "Congregation Bible Study (30 min.)"
+      ]
+    ]
+  },
+  {
+    "id": "2027-02-22",
+    "label": "FEBRUARY 22-28, 2027",
+    "reading": "EZEKIEL 25-26",
+    "openSong": 107,
+    "livingSong": 64,
+    "closeSong": 35,
+    "parts": [
+      [
+        1,
+        "Treasures",
+        "Learn From Israel\u2019s Dealings With Other Nations (10 min.)"
+      ],
+      [
+        2,
+        "Gems",
+        "Spiritual Gems (10 min.)"
+      ],
+      [
+        3,
+        "BibleReading",
+        "Bible Reading (4 min.)"
+      ],
+      [
+        4,
+        "ChairmanPart",
+        "Making Disciples (2 min.) Talk by chairman"
+      ],
+      [
+        5,
+        "Student",
+        "Making Disciples (3 min.)"
+      ],
+      [
+        6,
+        "Student",
+        "Making Disciples (3 min.)"
+      ],
+      [
+        7,
+        "Student",
+        "Making Disciples (4 min.)"
+      ],
+      [
+        8,
+        "Living",
+        "Local Needs (10 min.)"
+      ],
+      [
+        9,
+        "Living",
+        "Memorial Campaign to Begin Saturday (5 min.)"
+      ],
+      [
+        10,
+        "CBS",
+        "Congregation Bible Study (30 min.)"
+      ]
+    ]
+  }
+];
+const CATS=["Chairman","Prayer","Treasures","Gems","BibleReading","Student","Assistant","Living","CBSConductor","CBSReader","WTConductor","WTReader","PublicTalkChairman"];
+let people=JSON.parse(localStorage.getItem('clm_people')||'[]');
+let assign=JSON.parse(localStorage.getItem('clm_assign')||'{}');
+const $=id=>document.getElementById(id);
+$('cats').innerHTML=CATS.map(c=>`<label class="chk"><input type="checkbox" class="cat" value="${c}"> ${c}</label>`).join('');
+$('weekSel').innerHTML=WEEKS.map(w=>`<option value="${w.id}">${w.label} — ${w.reading}</option>`).join('');
+['cong','midweek','weekend'].forEach(id=>{$(id).value=localStorage.getItem('clm_'+id)||'';$(id).oninput=()=>{localStorage.setItem('clm_'+id,$(id).value);render()}});
+$('weekSel').onchange=render;
+function save(){localStorage.setItem('clm_people',JSON.stringify(people));localStorage.setItem('clm_assign',JSON.stringify(assign))}
+function addPerson(){let n=$('pname').value.trim();if(!n)return alert('Type name');let cats=[...document.querySelectorAll('.cat:checked')].map(x=>x.value);if(!cats.length)return alert('Tick at least one assignment');people.push({name:n,gender:$('pgender').value,cats});$('pname').value='';document.querySelectorAll('.cat').forEach(x=>x.checked=false);save();render()}
+function delPerson(i){people.splice(i,1);save();render()}
+function eligible(cat,used,gender){return people.filter(p=>p.cats.includes(cat)&&!used.has(p.name)&&(!gender||p.gender===gender))}
+function pick(cat,used,gender){let pool=eligible(cat,used,gender);if(!pool.length&&gender)pool=eligible(cat,used,null);if(!pool.length)return '';let p=pool[Math.floor(Math.random()*pool.length)];used.add(p.name);return p.name}
+function shuffle(){let w=WEEKS.find(x=>x.id==$('weekSel').value);let a={},used=new Set();
+ a.chairman=pick('Chairman',used);a.openPrayer=pick('Prayer',used);
+ w.parts.forEach(p=>{let no=p[0],type=p[1];
+  if(type=='CBS'){a['p'+no]=pick('CBSConductor',used);a['p'+no+'_reader']=pick('CBSReader',used)}
+  else if(type=='ChairmanPart'){a['p'+no]=a.chairman}
+  else if(type=='Student'){a['p'+no]=pick('Student',used);let stu=people.find(x=>x.name==a['p'+no]);a['p'+no+'_asst']=pick('Assistant',used,stu?stu.gender:null)}
+  else a['p'+no]=pick(type,used);});
+ a.closePrayer=pick('Prayer',used);a.ptChairman=pick('PublicTalkChairman',used);a.wtConductor=pick('WTConductor',used);a.wtReader=pick('WTReader',used);
+ assign[w.id]=a;save();render();
+ let empty=Object.entries(a).filter(([k,v])=>!v).map(([k])=>k);if(empty.length)alert('No eligible person left for: '+empty.join(', ')+'\nAdd more people or tick more assignments for them.')}
+function sel(key,cat,weekId){let cur=(assign[weekId]||{})[key]||'';let opts=people.filter(p=>!cat||p.cats.includes(cat)).map(p=>p.name);if(cur&&!opts.includes(cur))opts.unshift(cur);
+ return `<select onchange="setA('${weekId}','${key}',this.value)"><option value=""></option>${opts.map(n=>`<option ${n==cur?'selected':''}>${n}</option>`).join('')}</select>`}
+function setA(w,k,v){assign[w]=assign[w]||{};assign[w][k]=v;save()}
+function render(){let w=WEEKS.find(x=>x.id==$('weekSel').value);
+ $('peopleList').innerHTML=people.length?'<table><tr><th>Name</th><th>Can do</th><th></th></tr>'+people.map((p,i)=>`<tr><td>${p.name}</td><td>${p.cats.join(', ')}</td><td><button onclick="delPerson(${i})">Delete</button></td></tr>`).join('')+'</table>':'<p>No people yet. Add them above.</p>';
+ let rows='',section='';
+ w.parts.forEach(p=>{let no=p[0],type=p[1],title=p[2];
+  let sec=no==1?['treasures','TREASURES FROM GOD’S WORD']:(type=='Student'||type=='ChairmanPart')&&section!='apply'?['apply','APPLY YOURSELF TO THE FIELD MINISTRY']:type=='Living'||type=='CBS'?null:null;
+  if(no==1)rows+=`<tr><td colspan="4" class="treasures">TREASURES FROM GOD’S WORD</td></tr>`;
+  if((type=='Student'||type=='ChairmanPart')&&section!='apply'){rows+=`<tr><td colspan="4" class="apply">APPLY YOURSELF TO THE FIELD MINISTRY</td></tr>`;section='apply'}
+  if((type=='Living'||type=='CBS')&&section!='living'){rows+=`<tr><td colspan="4" class="living">LIVING AS CHRISTIANS &nbsp; Song ${w.livingSong}</td></tr>`;section='living'}
+  if(type=='CBS')rows+=`<tr><td>${no}. ${title}</td><td>Conductor: ${sel('p'+no,'CBSConductor',w.id)}</td><td colspan="2">Reader: ${sel('p'+no+'_reader','CBSReader',w.id)}</td></tr>`;
+  else if(type=='Student')rows+=`<tr><td>${no}. ${title}</td><td>${sel('p'+no,'Student',w.id)}</td><td>Assistant:</td><td>${sel('p'+no+'_asst','Assistant',w.id)}</td></tr>`;
+  else if(type=='ChairmanPart')rows+=`<tr><td>${no}. ${title}</td><td colspan="3">${sel('p'+no,'Chairman',w.id)}</td></tr>`;
+  else rows+=`<tr><td>${no}. ${title}</td><td colspan="3">${sel('p'+no,type,w.id)}</td></tr>`;});
+ $('sheet').innerHTML=`<h2 style="text-align:center">${$('cong').value||''}</h2><h3>${w.label} &nbsp; ${w.reading}</h3>
+ <p>${$('midweek').value||''} &nbsp;|&nbsp; Song ${w.openSong} and Prayer</p>
+ <table><tr><td><b>Chairman</b></td><td colspan="3">${sel('chairman','Chairman',w.id)}</td></tr>
+ <tr><td><b>Opening Prayer</b></td><td colspan="3">${sel('openPrayer','Prayer',w.id)}</td></tr>${rows}
+ <tr><td><b>Concluding Prayer</b> (Song ${w.closeSong})</td><td colspan="3">${sel('closePrayer','Prayer',w.id)}</td></tr></table>
+ <h3>Weekend Meeting ${$('weekend').value?'— '+$('weekend').value:''}</h3>
+ <table><tr><td>Public Talk Chairman</td><td>${sel('ptChairman','PublicTalkChairman',w.id)}</td><td>Speaker / Title / Congregation</td><td><input placeholder="Type here" onchange="setA('${w.id}','ptInfo',this.value)" value="${(assign[w.id]||{}).ptInfo||''}"></td></tr>
+ <tr><td>Watchtower Conductor</td><td>${sel('wtConductor','WTConductor',w.id)}</td><td>Reader</td><td>${sel('wtReader','WTReader',w.id)}</td></tr></table>`}
+render();
+</script></body></html>
